@@ -141,6 +141,17 @@ def state_chart(scen, rows, objects, out):
     return path
 
 
+def scenario_labels(ax, labels, ticks=None):
+    """X labels that never overlap: rotated 35 degrees (anchored at the tick) when they are long or many."""
+    ticks = list(range(len(labels))) if ticks is None else ticks
+    longest = max((len(s) for s in labels), default=0)
+    if longest * len(labels) > 60 or longest > 12:
+        ax.set_xticks(ticks, labels, rotation=35, ha="right", rotation_mode="anchor",
+                      fontsize=8 if len(labels) > 10 else 9)
+    else:
+        ax.set_xticks(ticks, labels)
+
+
 def metric_charts(metric, runs, out):
     scens = [s for s in runs if any(metric in r[1] for r in runs[s])]
     if not scens:
@@ -150,10 +161,12 @@ def metric_charts(metric, runs, out):
     safe = re.sub(r"[^A-Za-z0-9_.]+", "_", metric)
     paths = []
     # mean + 95 % CI per scenario (one series: one colour, no legend; the title names the metric)
-    fig, ax = plt.subplots(figsize=(1.3 * len(scens) + 2.5, 3.6))
+    fig, ax = plt.subplots(figsize=(max(1.0 * len(scens) + 2.5, 6), 3.6))
     means, halfs = zip(*(ci(vals[s]) for s in scens))
-    ax.bar(scens, means, color=SERIES[0], width=0.55)
-    ax.errorbar(scens, means, yerr=halfs, fmt="none", ecolor=INK, elinewidth=1.2, capsize=5)
+    xs = list(range(len(scens)))
+    ax.bar(xs, means, color=SERIES[0], width=0.55)
+    ax.errorbar(xs, means, yerr=halfs, fmt="none", ecolor=INK, elinewidth=1.2, capsize=5)
+    scenario_labels(ax, scens)
     for i, (m, h) in enumerate(zip(means, halfs)):
         ax.text(i, m + h, f"{m:.4g}", ha="center", va="bottom", fontsize=8, color=INK2,
                 bbox=dict(facecolor=SURF, edgecolor="none", pad=1))
@@ -165,13 +178,13 @@ def metric_charts(metric, runs, out):
     plt.close(fig)
     paths.append(p)
     # spread over seeds
-    fig, ax = plt.subplots(figsize=(1.3 * len(scens) + 2.5, 3.6))
+    fig, ax = plt.subplots(figsize=(max(1.0 * len(scens) + 2.5, 6), 3.6))
     ax.boxplot([vals[s] for s in scens], widths=0.45, patch_artist=True,
                boxprops=dict(facecolor="#cde2fb", edgecolor=SERIES[0]), medianprops=dict(color=SERIES[0], linewidth=2),
                whiskerprops=dict(color=INK2), capprops=dict(color=INK2), flierprops=dict(markeredgecolor=INK2))
     for i, s in enumerate(scens, 1):
         ax.scatter([i] * len(vals[s]), vals[s], s=14, color=INK2, zorder=3)
-    ax.set_xticks(range(1, len(scens) + 1), scens)
+    scenario_labels(ax, scens, list(range(1, len(scens) + 1)))
     ax.grid(axis="x", visible=False)
     ax.set_title(f"{metric}: spread over {max(len(v) for v in vals.values())} seeds", loc="left")
     ax.set_ylabel(metric)

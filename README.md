@@ -15,6 +15,25 @@ command line:
 
 You can also use the Python scripts alone, without Claude.
 
+## How to program anything in FlexSim with Claude Code
+
+Claude cannot click in FlexSim, but it can write FlexScript, run it inside FlexSim with no window and read the
+result. That is enough to build, check and study any model. The method, in short:
+
+1. **Questions page.** Claude reads the statement and writes one question per gap, with the assumption the model
+   uses until the answer comes ([why and how](docs/assumptions-page.md)).
+2. **Build by script.** A Python script writes the FlexScript that builds the model from an empty one. Every
+   assumption is a row of the global table `Assumptions`; the code fields read the table.
+3. **Validate.** Compare the model with a hand calculation and with a forced test that has a known answer.
+4. **Experiment.** Scenarios × seeds in parallel; sensitivity runs for the open questions.
+5. **Results README, charts, slides.** Mean ± 95 % CI per scenario; the slides take their numbers from it.
+
+Full method with a diagram: [docs/workflow.md](docs/workflow.md). Working scripts on the demo model:
+[examples/workflow/](examples/workflow). Prompts that worked: [docs/prompts.md](docs/prompts.md).
+Traps: [docs/traps.md](docs/traps.md). Project templates (folders, `CLAUDE.md`, questions page): [templates/](templates).
+
+**No MCP server needed.** Python starts `flexsim.exe /maintenance nogui_disablemsg_runscript` and reads a text file.
+
 ## How the no-GUI runner works
 
 FlexSim has a maintenance mode that opens a model, runs a FlexScript file and stays silent. The runner wraps it:
@@ -59,14 +78,18 @@ Needs Windows, FlexSim (tested with FlexSim 2027, Education licence), Python 3.1
 ```powershell
 git clone https://github.com/MochoPlayer/flexsim-claude-toolkit
 cd flexsim-claude-toolkit
-.\install.ps1                      # copies the 4 skills to ~/.claude/skills
+.\install.ps1                      # copies the 4 skills and the templates to ~/.claude/skills, asks for flexsim.exe
 python -I -X utf8 tests/run_tests.py
+.\install.ps1 -NewProject C:\Projects\MyAssignment   # optional: a new project folder from templates/
 ```
 
 Then ask Claude: *"What does examples/demo.fsm do?"* or *"Compare the scenarios in examples/scenarios.json with 10 seeds."*
 
-Optional settings (environment variables): `FLEXSIM_EXE` (path to flexsim.exe; default: the newest one under
-Program Files), `FLEXSIM_WORK` (work folder), `FLEXSIM_JOBS` (parallel runs, default 6).
+Settings: `install.ps1` writes `config.json` next to the installed `fs.py` (format: [`config.example.json`](config.example.json)):
+`flexsim_exe` (path to flexsim.exe; default: the newest one under Program Files), `work_dir` (work folder: ASCII,
+no hyphen, no space), `jobs` (parallel runs, default 6). To run from the repo, copy `config.example.json` to
+`config.json` at the repo root (git ignores it). Environment variables `FLEXSIM_EXE`, `FLEXSIM_WORK`, `FLEXSIM_JOBS`
+win over the file.
 
 ## Examples
 
@@ -158,21 +181,29 @@ first failing statement: lines 13-13
 
 ## Tests
 
-`tests/run_tests.py` runs every tool for real against FlexSim and the demo model (13 checks, about 3 minutes):
+`tests/run_tests.py` runs every tool for real against FlexSim and the demo model (22 checks, about 5 minutes):
 build the model by script, summary, dump, sim (processor busy about 83 % = 25/30), parallel reps (different per
 seed, identical for the same seed), bisect (finds line 13; passes a good script), experiment (the faster machine
-cuts the queue time; the Excel file opens; a bad scenario is reported), charts, dashboard PNGs, command lookup.
-`--skip-dashboard` skips the one test that opens a FlexSim window.
+cuts the queue time; the Excel file opens; a bad scenario is reported), charts, dashboard PNGs, command lookup,
+`fs.py` unit tests and `diff`, the whole `examples/workflow` chain (build → validate 9/9 → experiment → results
+README → charts), and the leak check. `--skip-dashboard` skips the one test that opens a FlexSim window.
+
+**Before you push** (this repo is public): `python -I -X utf8 tests/leak_check.py`. It looks for personal paths,
+e-mail addresses, tokens and private names (stored as hashes; add your own with `LEAK_NAMES_FILE`).
 
 ## Repository layout
 
 ```
-skills/flexsim/              runner (fs.py), command lookup (cmdref.py), FlexScript scripts (summary, dump, sim, rep)
+skills/flexsim/              runner (fs.py), command lookup (cmdref.py), FlexScript scripts, test_fs.py
 skills/flexsim-experiment/   experiment.py
 skills/flexsim-charts/       charts.py, dashboard_png.py, charts_example.fs
 skills/flexsim-bisect/       bisect.py
 examples/                    demo.fsm, build_demo.fs, scenarios.json, broken.fs
-tests/                       run_tests.py, check_xlsx.py
+examples/workflow/           build_model.py, measure.fs, validate_model.py, experiment.py, summary.py, charts.py
+docs/                        workflow.md, assumptions-page.md, traps.md, prompts.md
+templates/                   CLAUDE.md, project/ (folders), questions-for-professor.md, questions-page.html
+tests/                       run_tests.py, check_xlsx.py, leak_check.py
+config.example.json          settings (copy to config.json)
 ```
 
 The three extra skills import `../flexsim/fs.py`, so install them side by side (`install.ps1` does).

@@ -5,7 +5,8 @@ description: Run what-if scenarios x seeded replications of a FlexSim model with
 
 # FlexSim experiment
 
-Needs the `flexsim` skill next to this one (it uses `../flexsim/fs.py`).
+Needs the `flexsim` skill next to this one (it uses `../flexsim/fs.py`). Resolve `experiment.py` relative to this
+`SKILL.md`. When running from the project, quote the full script path and use project-relative model and output paths.
 
 ```
 python -I -X utf8 experiment.py <model.fsm> <scenarios.json> --out <dir> [--seeds 1-10] [--hours 8] [--jobs 6] [--kpi REGEX] [--script my_rep.fs]

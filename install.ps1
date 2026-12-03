@@ -1,100 +1,126 @@
-# install.ps1: install the FlexSim skills for Claude Code and write the settings file.
-#
-# Usage:
-#   .\install.ps1                                   copy the 4 skills to ~/.claude/skills, ask for the FlexSim path
-#   .\install.ps1 -FlexSimExe "C:\FlexSim\program\flexsim.exe" -WorkDir "C:/fswork" -Jobs 8 -Yes
-#   .\install.ps1 -NewProject "C:\Projects\Assignment2"  also make a new project folder from templates/
-#
-# What it does:
-# 1. Copies skills/flexsim* to the target folder. An existing skill folder with the same name is replaced
-#    (its config.json is kept).
-# 2. Copies templates/ to <target>/flexsim/templates, so Claude finds them from any project.
-# 3. Writes <target>/flexsim/config.json (flexsim_exe, work_dir, jobs). Environment variables still win.
-# 4. With -NewProject: copies templates/project/ and templates/CLAUDE.md into that folder. Existing files stay.
+# Install the four FlexSim skills side by side from a single source.
+# .\install.ps1 -Agent Codex,Copilot -Yes
+# .\install.ps1 -Agent All -NewProject "C:\Projects\Assignment2"
+# .\install.ps1 -Target ".agents\skills" -Yes
 param(
-    [string]$Target = (Join-Path $HOME ".claude\skills"),
+    [string]$Target = "",
     [string]$FlexSimExe = "",
     [string]$WorkDir = "",
+    [ValidateRange(1, 2147483647)]
     [int]$Jobs = 6,
     [string]$NewProject = "",
-    [switch]$Yes
+    [switch]$Yes,
+    [ValidateSet("Claude", "Codex", "Copilot", "All")]
+    [string[]]$Agent = @("Claude")
 )
 $ErrorActionPreference = "Stop"
 
 function Find-FlexSim {
     $roots = @($env:ProgramFiles, ${env:ProgramFiles(x86)}) | Where-Object { $_ }
-    $hits = foreach ($r in $roots) {
-        Get-ChildItem -Path (Join-Path $r "Autodesk"), $r -Filter "FlexSim *" -Directory -ErrorAction SilentlyContinue |
-            ForEach-Object { Join-Path $_.FullName "program\flexsim.exe" } | Where-Object { Test-Path $_ }
+    $hits = foreach ($root in $roots) {
+        Get-ChildItem -LiteralPath (Join-Path $root "Autodesk"), $root -Filter "FlexSim *" -Directory -ErrorAction SilentlyContinue |
+            ForEach-Object { Join-Path $_.FullName "program\flexsim.exe" } |
+            Where-Object { Test-Path -LiteralPath $_ -PathType Leaf }
     }
     $hits | Sort-Object | Select-Object -Last 1
 }
 
-# 1. skills (keep an existing config.json)
-New-Item -ItemType Directory -Force $Target | Out-Null
-$oldConfig = $null
-$cfgPath = Join-Path $Target "flexsim\config.json"
-if (Test-Path $cfgPath) { $oldConfig = Get-Content -Raw $cfgPath }
-foreach ($name in "flexsim", "flexsim-experiment", "flexsim-charts", "flexsim-bisect") {
-    $src = Join-Path $PSScriptRoot "skills\$name"
-    $dst = Join-Path $Target $name
-    if (Test-Path $dst) { Remove-Item -Recurse -Force $dst }
-    Copy-Item -Recurse $src $dst
-    Get-ChildItem -Path $dst -Recurse -Directory -Filter "__pycache__" | Remove-Item -Recurse -Force
-    Write-Host "installed $name -> $dst"
+function Copy-Files([string]$Source, [string]$Destination, [switch]$KeepExisting) {
+    if ($Destination -eq $Source -or $Destination.StartsWith("$Source\", [StringComparison]::OrdinalIgnoreCase)) {
+        throw "Choose a destination outside '$Source'."
+    }
+    foreach ($file in Get-ChildItem -LiteralPath $Source -Recurse -File -Force) {
+        $relative = $file.FullName.Substring($Source.Length + 1)
+        if ($relative -match '(^|[\\/])(__pycache__|out)([\\/]|$)|\.pyc$|(^|[\\/])config\.json$') { continue }
+        $path = Join-Path $Destination $relative
+        if ($KeepExisting -and (Test-Path -LiteralPath $path)) { continue }
+        [void][IO.Directory]::CreateDirectory((Split-Path -Parent $path))
+        Copy-Item -LiteralPath $file.FullName -Destination $path -Force
+    }
 }
 
-# 2. templates
-$tdst = Join-Path $Target "flexsim\templates"
-Copy-Item -Recurse (Join-Path $PSScriptRoot "templates") $tdst
-Write-Host "templates -> $tdst"
+if ($WorkDir -match '[-\s]|[^\x00-\x7F]') {
+    throw "work folder '$WorkDir' must be ASCII with no hyphen and no space"
+}
 
-# 3. settings
-if ($oldConfig -and -not $FlexSimExe -and -not $WorkDir) {
-    Set-Content -Path $cfgPath -Value $oldConfig -Encoding utf8
-    Write-Host "kept your settings: $cfgPath"
-} else {
-    if (-not $FlexSimExe) {
-        $found = Find-FlexSim
-        if ($Yes) { $FlexSimExe = $found }
-        else {
-            $answer = Read-Host "Path to flexsim.exe [$found]"
-            $FlexSimExe = if ($answer) { $answer.Trim('"') } else { $found }
+$locations = @{
+    Claude = ".claude\skills"
+    Codex = ".agents\skills"
+    Copilot = ".copilot\skills"
+}
+$agents = if ($Agent -contains "All") { @("Claude", "Codex", "Copilot") } else { $Agent }
+$destinations = if ($Target) { $Target } else {
+    $agents | Select-Object -Unique | ForEach-Object { Join-Path $HOME $locations[$_] }
+}
+# Resolve relative targets against the caller's current PowerShell directory.
+$destinations = @($destinations | ForEach-Object {
+    $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($_)
+})
+$skills = "flexsim", "flexsim-experiment", "flexsim-charts", "flexsim-bisect"
+$sourceSkills = Join-Path $PSScriptRoot "skills"
+foreach ($destination in $destinations) {
+    if ($destination.TrimEnd('\') -eq $sourceSkills -or
+        $destination.StartsWith("$sourceSkills\", [StringComparison]::OrdinalIgnoreCase)) {
+        throw "Choose a target outside the source skills folder."
+    }
+}
+
+$defaultHome = (Join-Path $HOME "fsharness") -replace '\\', '/'
+$defaultWork = if ($defaultHome -match '^[A-Za-z0-9_:/.]+$') { "$defaultHome/work" } else { "C:/fsharness/work" }
+$defaultExe = $null
+$setJobs = $PSBoundParameters.ContainsKey("Jobs")
+
+foreach ($destination in $destinations) {
+    $mainSkill = Join-Path $destination "flexsim"
+    $cfgPath = Join-Path $mainSkill "config.json"
+    $hasConfig = Test-Path -LiteralPath $cfgPath -PathType Leaf
+    $writeConfig = -not $hasConfig -or $FlexSimExe -or $WorkDir -or $setJobs
+
+    if ($writeConfig) {
+        if ($hasConfig) {
+            $config = Get-Content -Raw -LiteralPath $cfgPath | ConvertFrom-Json
+        } else {
+            if (-not $FlexSimExe -and $null -eq $defaultExe) {
+                $found = Find-FlexSim
+                $answer = if (-not $Yes) { Read-Host "Path to flexsim.exe [$found]" }
+                $defaultExe = if ($answer) { $answer.Trim('"') } else { [string]$found }
+            }
+            $config = [pscustomobject][ordered]@{
+                flexsim_exe = ([string]$defaultExe -replace '\\', '/')
+                work_dir = $defaultWork
+                jobs = $Jobs
+            }
+        }
+        if ($FlexSimExe) { $config | Add-Member -NotePropertyName flexsim_exe -NotePropertyValue ($FlexSimExe -replace '\\', '/') -Force }
+        if ($WorkDir) { $config | Add-Member -NotePropertyName work_dir -NotePropertyValue $WorkDir -Force }
+        if ($setJobs) { $config | Add-Member -NotePropertyName jobs -NotePropertyValue $Jobs -Force }
+    }
+
+    foreach ($name in $skills) {
+        Copy-Files (Join-Path $sourceSkills $name) (Join-Path $destination $name)
+        Write-Host "installed $name -> $(Join-Path $destination $name)"
+    }
+    Copy-Files (Join-Path $PSScriptRoot "templates") (Join-Path $mainSkill "templates")
+
+    if ($writeConfig) {
+        if (-not $config.flexsim_exe -or -not (Test-Path -LiteralPath $config.flexsim_exe -PathType Leaf)) {
+            Write-Warning "flexsim.exe not found. Edit $cfgPath or set FLEXSIM_EXE."
+        }
+        $config | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $cfgPath -Encoding utf8
+        Write-Host "settings -> $cfgPath"
+    } else {
+        Write-Host "kept your settings: $cfgPath"
+    }
+}
+
+if ($NewProject) {
+    $project = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($NewProject)
+    Copy-Files (Join-Path $PSScriptRoot "templates\project") $project -KeepExisting
+    foreach ($name in "questions-for-professor.md", "questions-page.html") {
+        $path = Join-Path $project "00-statement\$name"
+        if (-not (Test-Path -LiteralPath $path)) {
+            Copy-Item -LiteralPath (Join-Path $PSScriptRoot "templates\$name") -Destination $path
         }
     }
-    if (-not $FlexSimExe -or -not (Test-Path $FlexSimExe)) {
-        Write-Warning "flexsim.exe not found at '$FlexSimExe'. Edit $cfgPath later."
-    }
-    if (-not $WorkDir) {
-        # FlexSim cuts the script path at the first hyphen: the work folder must be ASCII, no hyphen, no space
-        $h = (Join-Path $HOME "fsharness") -replace '\\', '/'
-        $WorkDir = if ($h -match '^[A-Za-z0-9_:/.]+$') { "$h/work" } else { "C:/fsharness/work" }
-    }
-    if ($WorkDir -match '[-\s]' -or $WorkDir -match '[^\x00-\x7F]') {
-        throw "work folder '$WorkDir' must be ASCII with no hyphen and no space"
-    }
-    $cfg = [ordered]@{ flexsim_exe = ($FlexSimExe -replace '\\', '/'); work_dir = $WorkDir; jobs = $Jobs }
-    $cfg | ConvertTo-Json | Set-Content -Path $cfgPath -Encoding utf8
-    Write-Host "settings -> $cfgPath"
-}
-
-# 4. a new project from the templates
-if ($NewProject) {
-    New-Item -ItemType Directory -Force $NewProject | Out-Null
-    $files = @(Get-ChildItem -Path (Join-Path $PSScriptRoot "templates\project") -Recurse -File) +
-             @(Get-Item (Join-Path $PSScriptRoot "templates\CLAUDE.md"))
-    $base = Join-Path $PSScriptRoot "templates\project"
-    foreach ($f in $files) {
-        $rel = if ($f.Name -eq "CLAUDE.md" -and $f.DirectoryName -notlike "$base*") { "CLAUDE.md" }
-               else { $f.FullName.Substring($base.Length + 1) }
-        $dst = Join-Path $NewProject $rel
-        if (Test-Path $dst) { Write-Host "kept $rel (exists)"; continue }
-        New-Item -ItemType Directory -Force (Split-Path $dst) | Out-Null
-        Copy-Item $f.FullName $dst
-    }
-    foreach ($q in "questions-for-professor.md", "questions-page.html") {
-        $dst = Join-Path $NewProject "00-statement\$q"
-        if (-not (Test-Path $dst)) { Copy-Item (Join-Path $PSScriptRoot "templates\$q") $dst }
-    }
-    Write-Host "new project -> $NewProject (open it in Claude Code and start with 00-statement/)"
+    Write-Host "new project -> $project (open the folder in your agent and start with 00-statement/)"
 }

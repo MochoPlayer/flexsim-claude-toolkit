@@ -1,7 +1,6 @@
 # The workflow: from the statement to the slides
 
-This is the method that worked for real FlexSim assignments with Claude Code. Each step has a file you can
-look at, and each step can go back to an earlier one. All example scripts are in
+Use this method with a [local assistant or PowerShell](assistants.md). All example scripts are in
 [`examples/workflow/`](../examples/workflow) and run on the demo line (Source → Queue → Processor → Sink).
 
 ```mermaid
@@ -19,13 +18,14 @@ flowchart LR
 
 ## 0. Set up the project
 
-`.\install.ps1 -NewProject <folder>` makes the folders (`00-statement/`, `01-models/`, `02-results/`,
-`03-presentation/`, `_claude/`, `_archive/`) and a `CLAUDE.md` with the rules. Put the statement PDF in `00-statement/`.
-Copy the scripts of `examples/workflow/` to `_claude/` and rename the objects as you go.
+`.\install.ps1 -Agent Codex,Copilot -NewProject <folder>` makes the project folders and adds `AGENTS.md`
+with the rules. Put the statement PDF in `00-statement/`. Copy the scripts from `examples/workflow/` to
+`_claude/` and adapt the object names. Set `FLEXSIM_SKILL` to the full path of the `flexsim` skill folder
+before running copied scripts. Use the clone's `skills/flexsim` folder or the installed copy.
 
 ## 1. Statement → questions page
 
-Ask Claude to read the statement and list every number the model needs. For each number the statement does not give,
+Ask the assistant to read the statement and list every number the model needs. For each number the statement does not give,
 or gives twice with different values, write one question with:
 
 - the question, short;

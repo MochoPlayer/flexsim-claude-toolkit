@@ -1,7 +1,7 @@
 # Prompts that worked
 
-Plain requests to Claude Code, in the order of the [workflow](workflow.md). Change the file names to yours.
-Claude finds the FlexSim skills by itself when you say "FlexSim", "model", "run", "scenarios".
+Requests you can use with [your assistant](assistants.md), in the order of the [workflow](workflow.md).
+Change the file names to yours. Mention FlexSim or name the skill you want to use.
 
 ## Understand
 

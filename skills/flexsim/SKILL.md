@@ -1,6 +1,6 @@
 ---
 name: flexsim
-description: Read, check, build and run Autodesk FlexSim models (.fsm) from Claude Code with no GUI. Summarize a model (objects, ports, labels, global tables, changed code), dump any tree node, run the model to a time and collect statistics, run seeded replications in parallel, build a model by script, look up FlexScript commands in the local help. Use when the user works on a FlexSim model, says "flexsim", "check my model", "run the model", "what does this fsm do", or asks how to write a FlexScript trigger.
+description: Read, check, build and run Autodesk FlexSim models (.fsm) without a FlexSim window. Summarize a model (objects, ports, labels, global tables, changed code), dump any tree node, run a simulation, run seeded replications in parallel, build a model by script, and look up FlexScript commands. Use for FlexSim model inspection, simulation, model building or FlexScript triggers.
 ---
 
 # FlexSim runner
@@ -9,9 +9,12 @@ Drives FlexSim with no window: it copies the model to a work folder, runs a Flex
 (`flexsim.exe <model> /maintenance nogui_disablemsg_runscript /scriptpath <wrapper.fs>`) and reads back the
 text file that the script writes. It never writes the user's model.
 
-Settings: `config.json` next to `fs.py` (written by `install.ps1`; see `config.example.json`) with `flexsim_exe`,
-`work_dir` (ASCII, no hyphen, no space) and `jobs`. Environment variables `FLEXSIM_EXE`, `FLEXSIM_WORK`,
-`FLEXSIM_JOBS` win over the file. Without either: the newest FlexSim under Program Files, `~/fsharness/work`, 6 jobs.
+Run on Windows with Python and FlexSim installed. If you cannot run commands there, give the user the
+PowerShell command and ask them to share its output. Use that output to explain the result.
+
+The installer writes `config.json` next to `fs.py`. For repo copies, the runner also checks the repo root.
+Set `FLEXSIM_CONFIG` to select a config file. `FLEXSIM_EXE`, `FLEXSIM_WORK` and `FLEXSIM_JOBS` override its values.
+The work folder must use ASCII with no spaces or hyphens. The default is `~/fsharness/work` when that path fits.
 
 **Two rules first:**
 - **Extending a model keeps every existing object** (name, position). Only add. Ask the user before you delete,
@@ -19,12 +22,13 @@ Settings: `config.json` next to `fs.py` (written by `install.ps1`; see `config.e
 - **Run every model only through `fs.py`** (it works on a copy). Never start flexsim.exe on the user's .fsm
   yourself: a GUI run can save over the source. A missing feature becomes an `fs.py` option.
 
-Project templates (folder layout, `CLAUDE.md`, assumptions page): `templates/` (installed next to this file).
-The method from statement to slides: `docs/workflow.md` in the toolkit repo.
+The installer copies the project templates next to this file. Find the examples and the full workflow in the
+[toolkit repository](https://github.com/MochoPlayer/flexsim-claude-toolkit).
 
 ## Commands
 
-Run from this folder. Model paths with accents and spaces are fine (fs.py copies the model).
+Resolve commands relative to this `SKILL.md`. When running from the user's project, quote the full script path
+and keep model and output paths relative to that project. Model paths with spaces and accents work.
 
 | Need | Command |
 |---|---|

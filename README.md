@@ -1,10 +1,9 @@
-# FlexSim Claude Toolkit
+# FlexSim Toolkit
 
-**Let Claude Code read, run and test your Autodesk FlexSim models — with no FlexSim window.**
+**Read, run and test Autodesk FlexSim models from Codex, GitHub Copilot, Claude Code or PowerShell.**
 
-FlexSim is a GUI tool. Checking a model, running 20 replications or comparing three scenarios normally means a lot
-of clicking. This toolkit gives [Claude Code](https://claude.com/claude-code) four skills that do it from the
-command line:
+Four skills run FlexSim workflows from the command line. Model inspection, simulation and experiments run
+without opening a FlexSim window.
 
 | Skill | What it does |
 |---|---|
@@ -13,14 +12,35 @@ command line:
 | [`flexsim-charts`](skills/flexsim-charts/SKILL.md) | PNG charts from the results (state bars, CI bars, box plots), and FlexSim's own dashboard charts to PNG |
 | [`flexsim-bisect`](skills/flexsim-bisect/SKILL.md) | Find the line of a FlexScript file that does not compile — FlexSim itself gives no error text |
 
-You can also use the Python scripts alone, without Claude.
+## Quick start
 
-## How to program anything in FlexSim with Claude Code
+Use Windows, FlexSim (tested with FlexSim 2027, Education licence) and Python 3.10+. Install
+[uv](https://docs.astral.sh/uv/) for charts and the full test suite.
 
-Claude cannot click in FlexSim, but it can write FlexScript, run it inside FlexSim with no window and read the
-result. That is enough to build, check and study any model. The method, in short:
+```powershell
+git clone https://github.com/MochoPlayer/flexsim-claude-toolkit
+cd flexsim-claude-toolkit
+.\install.ps1 -Agent Codex,Copilot -Yes
+```
 
-1. **Questions page.** Claude reads the statement and writes one question per gap, with the assumption the model
+Open the folder in Codex or GitHub Copilot CLI or Agent mode in VS Code. Ask "Use the flexsim skill to summarize
+`examples/demo.fsm`. Show me the objects, connections and time unit."
+
+Use `-Agent Codex`, `-Agent Copilot`, `-Agent Claude` or `-Agent All` to choose where to install.
+Omitting `-Agent` installs for Claude Code. The [assistant guide](docs/assistants.md) covers ChatGPT, web chats,
+the OpenAI API and project setup.
+
+To try the same demo directly in PowerShell, run this from the clone.
+
+```powershell
+python -I -X utf8 skills/flexsim/fs.py summary examples/demo.fsm
+```
+
+For a custom FlexSim path, work folder or number of jobs, see [settings](docs/assistants.md#settings).
+
+## Build and study a model
+
+1. **Questions page.** The assistant reads the statement and writes one question per gap, with the assumption the model
    uses until the answer comes ([why and how](docs/assumptions-page.md)).
 2. **Build by script.** A Python script writes the FlexScript that builds the model from an empty one. Every
    assumption is a row of the global table `Assumptions`; the code fields read the table.
@@ -30,7 +50,7 @@ result. That is enough to build, check and study any model. The method, in short
 
 Full method with a diagram: [docs/workflow.md](docs/workflow.md). Working scripts on the demo model:
 [examples/workflow/](examples/workflow). Prompts that worked: [docs/prompts.md](docs/prompts.md).
-Traps: [docs/traps.md](docs/traps.md). Project templates (folders, `CLAUDE.md`, questions page): [templates/](templates).
+Traps: [docs/traps.md](docs/traps.md). The [templates](templates) include a project layout, `AGENTS.md` and a questions page.
 
 **No MCP server needed.** Python starts `flexsim.exe /maintenance nogui_disablemsg_runscript` and reads a text file.
 
@@ -69,27 +89,6 @@ These cost hours to find. The runner and the skill notes deal with them:
 - **`library().find("?Sink")` gives you a Process Flow activity**, not the 3D Sink. Use `fixedresources/Sink`.
 - **Model time units differ.** Hours are converted to model time with
   `convert(getmodelunit(START_TIME) + h * 3600, FS_DATETIME, MODEL_TIME)`, so `--hours 8` means 8 hours in any model.
-
-## Quick start
-
-Needs Windows, FlexSim (tested with FlexSim 2027, Education licence), Python 3.10+, and
-[uv](https://docs.astral.sh/uv/) for the charts.
-
-```powershell
-git clone https://github.com/MochoPlayer/flexsim-claude-toolkit
-cd flexsim-claude-toolkit
-.\install.ps1                      # copies the 4 skills and the templates to ~/.claude/skills, asks for flexsim.exe
-python -I -X utf8 tests/run_tests.py
-.\install.ps1 -NewProject C:\Projects\MyAssignment   # optional: a new project folder from templates/
-```
-
-Then ask Claude: *"What does examples/demo.fsm do?"* or *"Compare the scenarios in examples/scenarios.json with 10 seeds."*
-
-Settings: `install.ps1` writes `config.json` next to the installed `fs.py` (format: [`config.example.json`](config.example.json)):
-`flexsim_exe` (path to flexsim.exe; default: the newest one under Program Files), `work_dir` (work folder: ASCII,
-no hyphen, no space), `jobs` (parallel runs, default 6). To run from the repo, copy `config.example.json` to
-`config.json` at the repo root (git ignores it). Environment variables `FLEXSIM_EXE`, `FLEXSIM_WORK`, `FLEXSIM_JOBS`
-win over the file.
 
 ## Examples
 
@@ -187,6 +186,7 @@ seed, identical for the same seed), bisect (finds line 13; passes a good script)
 cuts the queue time; the Excel file opens; a bad scenario is reported), charts, dashboard PNGs, command lookup,
 `fs.py` unit tests and `diff`, the whole `examples/workflow` chain (build → validate 9/9 → experiment → results
 README → charts), and the leak check. `--skip-dashboard` skips the one test that opens a FlexSim window.
+`.\tests\test_install.ps1` checks installation, project creation and settings on reinstall.
 
 **Before you push** (this repo is public): `python -I -X utf8 tests/leak_check.py`. It looks for personal paths,
 e-mail addresses, tokens and private names (stored as hashes; add your own with `LEAK_NAMES_FILE`).
@@ -200,8 +200,8 @@ skills/flexsim-charts/       charts.py, dashboard_png.py, charts_example.fs
 skills/flexsim-bisect/       bisect.py
 examples/                    demo.fsm, build_demo.fs, scenarios.json, broken.fs
 examples/workflow/           build_model.py, measure.fs, validate_model.py, experiment.py, summary.py, charts.py
-docs/                        workflow.md, assumptions-page.md, traps.md, prompts.md
-templates/                   CLAUDE.md, project/ (folders), questions-for-professor.md, questions-page.html
+docs/                        assistant setup, workflow, assumptions, traps, prompts
+templates/                   project/ (folders and assistant instructions), questions page
 tests/                       run_tests.py, check_xlsx.py, leak_check.py
 config.example.json          settings (copy to config.json)
 ```

@@ -5,7 +5,8 @@ description: Find the line of a FlexScript file that does not compile or stops t
 
 # FlexSim bisect
 
-Needs the `flexsim` skill next to this one (it uses `../flexsim/fs.py`).
+Needs the `flexsim` skill next to this one (it uses `../flexsim/fs.py`). Resolve `bisect.py` relative to this
+`SKILL.md`. When running from the project, quote its full path and use project-relative model and FlexScript paths.
 
 ```
 python -I -X utf8 bisect.py <model.fsm> <script.fs> [--param SEED=1 --param HOURS=1] [--timeout 60]

@@ -1,18 +1,19 @@
-# FlexSim project: rules for Claude
+# FlexSim project
 
-This folder holds one FlexSim assignment (or project). Claude works on it with the FlexSim skills
-(`flexsim`, `flexsim-experiment`, `flexsim-charts`, `flexsim-bisect`). Write in plain English, short sentences.
+Use the FlexSim skills (`flexsim`, `flexsim-experiment`, `flexsim-charts`, `flexsim-bisect`). Read the
+relevant `SKILL.md` before using its scripts. If you have no Windows terminal with FlexSim, give the user
+the commands to run locally and ask for the output. Report results from that output.
 
 ## Folders
 
 | Folder | What goes in it | Who writes it |
 |---|---|---|
-| `00-statement/` | the statement (PDF), `questions-for-professor.md`, `questions-page.html` | you; Claude writes the questions |
-| `01-models/class/` | the model made in class or by hand: the reference | you only. Claude reads and copies it, never writes it |
-| `01-models/claude/` | the models Claude builds by script | Claude |
-| `02-results/` | CSV, Excel and stats with clear names + `README.md` (what each file is, the key numbers) | Claude |
+| `00-statement/` | statement, `questions-for-professor.md`, `questions-page.html` | You and the assistant |
+| `01-models/class/` | Reference model made in class or by hand | You |
+| `01-models/claude/` | Models built by script | The assistant |
+| `02-results/` | CSV, Excel and a `README.md` with key results | The assistant |
 | `03-presentation/` | charts, screenshots, slides, video script | both |
-| `_claude/` | Claude's scripts and plans (`build_model.py`, `validate_model.py`, `measure.fs`...) | Claude |
+| `_claude/` | Scripts and plans (`build_model.py`, `validate_model.py`, `measure.fs`...) | The assistant |
 | `_archive/` | old versions, autosaves, duplicates | both |
 
 ## Rules
@@ -40,8 +41,8 @@ This folder holds one FlexSim assignment (or project). Claude works on it with t
 
 ## How to start
 
-1. Put the statement in `00-statement/`. Ask Claude: "Read the statement and write the questions page."
+1. Put the statement in `00-statement/`. Ask the assistant to read it and write the questions page.
 2. Answer what you can. Ask the professor the rest (`questions-page.html` has an answer field per question).
-3. Ask Claude: "Build the model from an empty one with every assumption in a table, then validate it."
-4. Ask Claude: "Run the scenarios with 10 seeds and write the results README and the charts."
+3. Ask for a model built from an empty one with every assumption in a table, then validate it.
+4. Ask for 10 seeds per scenario, a results README and charts.
 See the toolkit's `docs/workflow.md` and `docs/prompts.md`.

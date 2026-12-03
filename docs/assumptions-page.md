@@ -17,7 +17,7 @@ can use now, and keeps the answer when it comes.
 
 ## How
 
-1. Ask Claude to read the statement and list every number the model needs: times, distances, capacities,
+1. Ask the assistant to read the statement and list every number the model needs: times, distances, capacities,
    costs, shifts, start state, run length, what to measure.
 2. For each number, mark the source: the statement (page), or "missing", or "contradiction".
 3. Write one question per missing or contradicting number. For each one:

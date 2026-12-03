@@ -1,0 +1,1 @@
+Read [AGENTS.md](../AGENTS.md) for the toolkit rules. For FlexSim work, read the matching `skills/*/SKILL.md` before running a command. Run FlexSim on a local Windows machine and report results from actual command output.

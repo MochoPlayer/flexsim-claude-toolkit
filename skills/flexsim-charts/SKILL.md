@@ -5,7 +5,8 @@ description: Make PNG charts of FlexSim results. charts.py draws state bars, mea
 
 # FlexSim charts
 
-Needs the `flexsim` skill next to this one (it uses `../flexsim/fs.py`).
+Needs the `flexsim` skill next to this one (it uses `../flexsim/fs.py`). Resolve the Python scripts and
+`charts_example.fs` relative to this `SKILL.md`. When running from the project, quote their full paths.
 
 **Before you make charts:** list "chart -> what it helps explain" and let the user pick. Make no chart they did not pick.
 

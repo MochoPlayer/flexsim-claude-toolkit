@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Questions for the professor</title>
+<!--
+questions-page.html: the assumptions page as a page you take to the meeting.
+- One card per question: the question, the source in the statement, the assumption the model uses (and its row
+  in the global table "Assumptions"), then an answer field, who answered, the date and a note.
+- "What is left" at the top lists the open questions; answered and dropped ones fold away.
+- Answers are kept in this browser (localStorage). "Save" downloads the page WITH the answers: keep that file.
+How to make your own: copy a <article class="card qcard"> block per question and change data-n, id, the text.
+Claude can fill it from questions-for-professor.md ("make the questions page from the questions file").
+-->
+<style>
+:root{
+  --bg:#f7f7f5; --card:#ffffff; --ink:#151514; --ink2:#52514e; --muted:#77766f; --line:#e3e2dd;
+  --accent:#2a78d6; --tag:#eef3fb;
+  --ok:#1b8a5f; --okbg:#e6f6ef; --field:#fffbe8; --open:#b25a00; --openbg:#fdf1e3;
+  --barbg:#151514; --barink:#ffffff;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#121211; --card:#1a1a19; --ink:#f0efec; --ink2:#c3c2b7; --muted:#9a998f; --line:#33332f;
+    --accent:#3987e5; --tag:#1d2a3c;
+    --ok:#3fbf8a; --okbg:#15302a; --field:#2a2718; --open:#f0a050; --openbg:#3a2a16;
+    --barbg:#000000; --barink:#f0efec;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#121211; --card:#1a1a19; --ink:#f0efec; --ink2:#c3c2b7; --muted:#9a998f; --line:#33332f;
+  --accent:#3987e5; --tag:#1d2a3c;
+  --ok:#3fbf8a; --okbg:#15302a; --field:#2a2718; --open:#f0a050; --openbg:#3a2a16;
+  --barbg:#000000; --barink:#f0efec;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:960px;margin:0 auto;padding:32px 16px 48px}
+h1{font-size:28px;line-height:1.2;margin:0 0 8px}
+h2{font-size:22px;margin:32px 0 12px}
+h3{font-size:17px;margin:24px 0 8px}
+p{margin:0 0 12px}
+.sub{color:var(--ink2);margin-bottom:24px}
+.note{color:var(--muted);font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 24px;margin-bottom:16px}
+#edbar{position:sticky;top:0;z-index:50;display:flex;gap:10px;align-items:center;flex-wrap:wrap;
+  background:var(--barbg);color:var(--barink);padding:8px 16px;font-size:14px}
+#edbar button{background:var(--accent);color:#fff;border:0;border-radius:6px;padding:6px 12px;font:inherit;cursor:pointer}
+#edbar button.sec{background:#52514e}
+#edbar .cnt{margin-left:auto;opacity:.85}
+.falta{border-left:6px solid var(--open)}
+.falta h2{margin:0 0 8px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:baseline}
+.falta .fc{font-size:15px;font-weight:600;color:var(--open);background:var(--openbg);border-radius:4px;padding:2px 8px}
+.falta ol{margin:0 0 8px;padding-left:0;list-style:none;display:flex;flex-direction:column;gap:4px}
+.falta ol a{color:var(--ink);text-decoration:none;display:flex;gap:8px;padding:4px 0}
+.falta ol a:hover,.falta ol a:focus{color:var(--accent);text-decoration:underline}
+.falta ol a b{flex:none;min-width:32px;color:var(--open)}
+.falta .none{color:var(--ok);font-weight:600}
+.falta details ul{margin:8px 0 0;padding-left:0;list-style:none;display:flex;flex-direction:column;gap:4px;color:var(--muted);font-size:14px}
+.falta details a{color:var(--muted)}
+summary{cursor:pointer;color:var(--accent);font-size:14px}
+.qcard{scroll-margin-top:64px}
+.qhead{display:flex;gap:12px;align-items:flex-start;margin-bottom:8px}
+.qhead .num{flex:none;width:28px;height:28px;border-radius:50%;background:var(--tag);font-weight:700;font-size:14px;display:flex;align-items:center;justify-content:center}
+.qhead h3{flex:1;margin:2px 0 0;line-height:1.35}
+.estado{flex:none;font-size:12px;font-weight:600;border-radius:4px;padding:2px 8px;background:var(--openbg);color:var(--open);white-space:nowrap}
+.qbody .src,.qbody .sup{color:var(--ink2);font-size:15px;margin:0 0 8px}
+.sup b,.src b{color:var(--ink)}
+code{font-size:13px;background:var(--tag);border-radius:4px;padding:0 4px}
+.qcard.resp{border-color:var(--ok);border-left:6px solid var(--ok);background:var(--okbg)}
+.qcard.resp .estado{background:var(--ok);color:#fff}
+.qcard.resp .qbody,.qcard.resp h3{color:var(--ink2)}
+.qcard.quitar{opacity:.55}
+.qcard.quitar .qbody,.qcard.quitar h3{text-decoration:line-through}
+.qcard.quitar .estado{background:var(--tag);color:var(--ink2)}
+.qtools{display:grid;grid-template-columns:2fr 1fr 1fr;gap:8px 12px;align-items:end;margin-top:8px}
+.qtools .fl{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600;color:var(--ink2);min-width:0}
+.qtools .ansl{grid-column:1/-1}
+.qtools .notal{grid-column:1/3}
+.qtools textarea,.qtools select,.qtools input[type=date]{font:14px system-ui,sans-serif;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--field);color:var(--ink);min-height:40px;width:100%}
+.qtools textarea{min-height:56px;resize:vertical}
+.qtools textarea.ans{border:2px solid var(--accent);background:var(--card)}
+.qcard.resp textarea.ans{border-color:var(--ok)}
+.qtools .quit{font-size:13px;white-space:nowrap;cursor:pointer;padding-bottom:10px}
+@media (max-width:700px){.qtools{grid-template-columns:1fr 1fr}.qtools .notal{grid-column:1/-1}.card{padding:16px}h1{font-size:24px}}
+@media print{body{background:#fff}#edbar,.quit{display:none}.card{break-inside:avoid}.qtools textarea,.qtools select,.qtools input{border:0;background:none}}
+</style>
+</head>
+<body>
+<div id="edbar">
+<b>Answers</b><span>Write the answer under each open question · who and date · "Save" downloads the page with the answers</span>
+<button id="btnSave">Save (download the page)</button>
+<button id="btnReset" class="sec">Clear local changes</button>
+<span class="cnt" id="cnt"></span></div>
+
+<main>
+<h1>&lt;Project name&gt; · Questions for the professor</h1>
+<p class="sub">&lt;Course or client&gt; · &lt;date&gt; · Model: &lt;file&gt;.fsm. Each assumption is a row of the global table <code>Assumptions</code>.</p>
+
+<section class="card falta" id="falta">
+<h2>What is left <span class="fc" id="fcnt"></span></h2>
+<ol id="flist"></ol>
+<p class="none" id="fnone" hidden>✓ No open questions.</p>
+<details><summary>Answered and dropped (<span id="rcnt">0</span>)</summary><ul id="rlist"></ul></details>
+</section>
+
+<h2>Data that the model needs</h2>
+
+<article class="card qcard" id="q-1" data-n="1">
+<div class="qhead"><span class="num">1</span><h3>How many items fit in the queue before the machine?</h3><span class="estado">Open</span></div>
+<div class="qbody"><p class="src"><b>Statement:</b> p. 2, "items wait in a queue" (no size).</p>
+<p class="sup"><b>Assumption</b> <code>QUEUE_CAPACITY</code>: 1 000, so it never fills. We also run 5 (scenario <code>small_buffer</code>).</p></div>
+<div class="qtools"><label class="fl ansl">Answer<textarea class="ans" placeholder="Write the answer here"></textarea></label><label class="fl">Who answers<select class="who"><option value="" selected>Not chosen</option><option>Professor</option><option>Team</option><option>Owner</option></select></label><label class="fl">Date<input type="date" class="fecha"></label><label class="fl notal">Note<textarea class="nota"></textarea></label><label class="quit"><input type="checkbox"> Drop</label></div>
+</article>
+
+<article class="card qcard" id="q-2" data-n="2">
+<div class="qhead"><span class="num">2</span><h3>Does the line start empty? Do we measure from time 0?</h3><span class="estado">Open</span></div>
+<div class="qbody"><p class="src"><b>Statement:</b> no start state given.</p>
+<p class="sup"><b>Assumption</b> <code>WARMUP_H</code>: it starts empty; we measure after 1 h.</p></div>
+<div class="qtools"><label class="fl ansl">Answer<textarea class="ans" placeholder="Write the answer here"></textarea></label><label class="fl">Who answers<select class="who"><option value="" selected>Not chosen</option><option>Professor</option><option>Team</option><option>Owner</option></select></label><label class="fl">Date<input type="date" class="fecha"></label><label class="fl notal">Note<textarea class="nota"></textarea></label><label class="quit"><input type="checkbox"> Drop</label></div>
+</article>
+
+<h2>Contradictions in the statement</h2>
+
+<article class="card qcard" id="q-3" data-n="3">
+<div class="qhead"><span class="num">3</span><h3>&lt;Figure n says X, the text says Y. Which one is right?&gt;</h3><span class="estado">Open</span></div>
+<div class="qbody"><p class="src"><b>Statement:</b> &lt;page, figure&gt;.</p>
+<p class="sup"><b>Assumption</b> <code>&lt;ROW&gt;</code>: the text is right: &lt;value&gt;.</p></div>
+<div class="qtools"><label class="fl ansl">Answer<textarea class="ans" placeholder="Write the answer here"></textarea></label><label class="fl">Who answers<select class="who"><option value="" selected>Not chosen</option><option>Professor</option><option>Team</option><option>Owner</option></select></label><label class="fl">Date<input type="date" class="fecha"></label><label class="fl notal">Note<textarea class="nota"></textarea></label><label class="quit"><input type="checkbox"> Drop</label></div>
+</article>
+
+<h2>Results and delivery</h2>
+
+<article class="card qcard" id="q-4" data-n="4">
+<div class="qhead"><span class="num">4</span><h3>&lt;In which unit do we give the result: per hour, per week or as % of capacity?&gt;</h3><span class="estado">Open</span></div>
+<div class="qbody"><p class="sup"><b>Assumption:</b> &lt;what the results README uses&gt;.</p></div>
+<div class="qtools"><label class="fl ansl">Answer<textarea class="ans" placeholder="Write the answer here"></textarea></label><label class="fl">Who answers<select class="who"><option value="" selected>Not chosen</option><option>Professor</option><option>Team</option><option>Owner</option></select></label><label class="fl">Date<input type="date" class="fecha"></label><label class="fl notal">Note<textarea class="nota"></textarea></label><label class="quit"><input type="checkbox"> Drop</label></div>
+</article>
+
+<article class="card qcard" id="q-5" data-n="5">
+<div class="qhead"><span class="num">5</span><h3>&lt;One model, or a base model and an improved one? Which file names?&gt;</h3><span class="estado">Open</span></div>
+<div class="qbody"><p class="sup"><b>Assumption:</b> &lt;files&gt;.</p></div>
+<div class="qtools"><label class="fl ansl">Answer<textarea class="ans" placeholder="Write the answer here"></textarea></label><label class="fl">Who answers<select class="who"><option value="" selected>Not chosen</option><option>Professor</option><option>Team</option><option>Owner</option></select></label><label class="fl">Date<input type="date" class="fecha"></label><label class="fl notal">Note<textarea class="nota"></textarea></label><label class="quit"><input type="checkbox"> Drop</label></div>
+</article>
+
+<p class="note">An answer that changes an assumption: change its row in <code>build_model.py</code>, build the model again and run <code>validate_model.py</code>.</p>
+</main>
+
+<script>
+(function(){
+ const KEY='flexsim-questions:'+location.pathname;
+ const main=document.querySelector('main');
+ let cards=[];
+ const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+ const qtxt=c=>c.querySelector('h3').textContent.trim();
+ const store={get(){try{return localStorage.getItem(KEY)}catch(e){return null}},set(v){try{localStorage.setItem(KEY,v)}catch(e){}},del(){try{localStorage.removeItem(KEY)}catch(e){}}};
+ function refresh(){
+  let open=[],done=[],quit=0;
+  cards.forEach(c=>{
+   const a=c.querySelector('textarea.ans'),q=c.querySelector('.quit input');
+   const has=a.value.trim()!=='';
+   c.classList.toggle('resp',has&&!q.checked);
+   c.classList.toggle('quitar',q.checked);
+   const who=c.querySelector('select.who').value,f=c.querySelector('input.fecha').value;
+   c.querySelector('.estado').textContent=q.checked?'Dropped':(has?'✓ Answered'+(who?' · '+who:''):'Open');
+   if(q.checked){quit++;done.push([c,'dropped'])}else if(has)done.push([c,(who||'who?')+(f?', '+f:'')]);else open.push(c);
+  });
+  const label=open.length+' open of '+(cards.length-quit);
+  document.getElementById('fcnt').textContent=label;
+  document.getElementById('cnt').textContent=label;
+  const fl=document.getElementById('flist');fl.replaceChildren();
+  open.forEach(c=>{const li=document.createElement('li'),a=document.createElement('a'),b=document.createElement('b');
+   a.href='#q-'+c.dataset.n;b.textContent=c.dataset.n+'.';a.append(b,document.createTextNode(qtxt(c)));li.append(a);fl.append(li)});
+  document.getElementById('fnone').hidden=open.length>0;
+  const rl=document.getElementById('rlist');rl.replaceChildren();
+  done.forEach(([c,w])=>{const li=document.createElement('li'),a=document.createElement('a');a.href='#q-'+c.dataset.n;
+   a.textContent=c.dataset.n+'. '+qtxt(c)+' ('+w+')';li.append(a);rl.append(li)});
+  document.getElementById('rcnt').textContent=done.length;
+ }
+ function sync(){cards.forEach(c=>{
+  c.querySelectorAll('textarea').forEach(t=>t.textContent=t.value);
+  const q=c.querySelector('.quit input');q.toggleAttribute('checked',q.checked);
+  [...c.querySelector('select.who').options].forEach(o=>o.toggleAttribute('selected',o.selected));
+  const f=c.querySelector('input.fecha');f.setAttribute('value',f.value);
+ })}
+ function save(){sync();store.set(main.innerHTML)}
+ function wire(){
+  cards=[...document.querySelectorAll('.qcard')];
+  cards.forEach(c=>{
+   c.querySelectorAll('textarea').forEach(t=>{t.value=t.textContent});
+   const a=c.querySelector('textarea.ans'),f=c.querySelector('input.fecha');
+   a.oninput=()=>{if(a.value.trim()&&!f.value)f.value=today();refresh();save()};
+   c.querySelector('textarea.nota').oninput=save;
+   c.querySelector('select.who').onchange=()=>{refresh();save()};
+   f.onchange=()=>{refresh();save()};
+   const q=c.querySelector('.quit input');q.checked=q.hasAttribute('checked');q.onchange=()=>{refresh();save()};
+  });
+  refresh();
+ }
+ const saved=store.get();if(saved)main.innerHTML=saved;
+ wire();
+ document.getElementById('btnReset').onclick=()=>{store.del();location.reload()};
+ document.getElementById('btnSave').onclick=()=>{
+  sync();
+  const html='<!doctype html>\n'+document.documentElement.outerHTML;
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([html],{type:'text/html'}));
+  a.download='questions-page-answers.html';document.body.append(a);a.click();a.remove();
+  const b=document.getElementById('btnSave');b.textContent='✓ Downloaded';setTimeout(()=>b.textContent='Save (download the page)',2500);
+ };
+})();
+</script>
+</body></html>

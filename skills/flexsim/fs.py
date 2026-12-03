@@ -9,11 +9,15 @@ Usage:
   python -I -X utf8 fs.py reps <model.fsm> [script.fs] --seeds 1-20 [--jobs 6] [--hours 40] [--outdir D] [--work W]
       One FlexSim per seed, --jobs at the same time (one work folder per job). The script gets {{SEED}} and
       {{HOURS}} (default script: scripts/rep.fs = seeded stats per object). Output: <outdir>/out_<seed>.txt.
+  python -I -X utf8 fs.py diff <old.fsm> <new.fsm>        layout check: exit 1 when an object was removed or moved
 
-Settings (environment variables):
-  FLEXSIM_EXE    path to flexsim.exe (default: the newest C:/Program Files/**/FlexSim*/program/flexsim.exe)
-  FLEXSIM_WORK   work folder, ASCII, no hyphens, no spaces (default: ~/fsharness/work, or C:/fsharness/work)
-  FLEXSIM_JOBS   FlexSim runs at the same time for reps and experiments (default 6)
+Settings. An environment variable wins over config.json; config.json wins over the default.
+  env var        config.json key   meaning
+  FLEXSIM_EXE    flexsim_exe       path to flexsim.exe (default: the newest C:/Program Files/**/FlexSim*/program/flexsim.exe)
+  FLEXSIM_WORK   work_dir          work folder, ASCII, no hyphens, no spaces (default: ~/fsharness/work, or C:/fsharness/work)
+  FLEXSIM_JOBS   jobs              FlexSim runs at the same time for reps and experiments (default 6)
+config.json is read from FLEXSIM_CONFIG, else next to this file, else two folders up (the toolkit root).
+Copy config.example.json to config.json; install.ps1 writes one for you.
 
 How it works:
 - Copies the model into the work folder: FlexSim cuts the /scriptpath value at the first hyphen.
@@ -24,7 +28,9 @@ How it works:
 - The original model is never written. Nothing is saved unless a script saves it.
 """
 import glob
+import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -32,7 +38,40 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 NOWIN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-DEFAULT_JOBS = int(os.environ.get("FLEXSIM_JOBS", 6))  # parallel FlexSim runs (reps, experiments)
+
+
+def config_path():
+    """The config.json in use, or None."""
+    for p in (os.environ.get("FLEXSIM_CONFIG"), os.path.join(HERE, "config.json"),
+              os.path.join(HERE, "..", "..", "config.json")):
+        if p and os.path.isfile(p):
+            return os.path.abspath(p)
+    return None
+
+
+def load_config():
+    p = config_path()
+    if not p:
+        return {}
+    try:
+        return json.load(open(p, encoding="utf-8-sig"))
+    except ValueError as e:
+        sys.exit(f"[fs.py] bad JSON in {p}: {e}")
+
+
+CONFIG = load_config()
+
+
+def setting(env, key, default=None):
+    """Environment variable first, then config.json, then the default."""
+    v = os.environ.get(env)
+    if v:
+        return v
+    v = CONFIG.get(key)
+    return v if v not in (None, "") else default
+
+
+DEFAULT_JOBS = int(setting("FLEXSIM_JOBS", "jobs", 6))  # parallel FlexSim runs (reps, experiments)
 
 
 def safe(p):
@@ -41,7 +80,7 @@ def safe(p):
 
 
 def find_exe():
-    exe = os.environ.get("FLEXSIM_EXE")
+    exe = setting("FLEXSIM_EXE", "flexsim_exe")
     if exe:
         return exe
     hits = []
@@ -52,7 +91,7 @@ def find_exe():
 
 
 def default_work():
-    w = os.environ.get("FLEXSIM_WORK")
+    w = setting("FLEXSIM_WORK", "work_dir")
     if w:
         return w.replace("\\", "/")
     home = os.path.expanduser("~/fsharness").replace("\\", "/")
@@ -175,6 +214,24 @@ def run_reps(model, script_path, seeds, jobs, hours, outdir, timeout, gui=False,
     return ok == len(todo)
 
 
+OBJ_LINE = re.compile(r"^## (.+) \((.*?)\) at x=(-?[\d.]+) y=(-?[\d.]+)", re.M)
+
+
+def layout(summary_text):
+    """{name: (class, x, y)} from the '## name (class) at x= y=' lines of summary.fs."""
+    return {m[1]: (m[2], float(m[3]), float(m[4])) for m in OBJ_LINE.finditer(summary_text or "")}
+
+
+def layout_diff(old_text, new_text, tol=0.01):
+    """(removed, moved, added) object names between two summaries. Extending a model must only add."""
+    a, b = layout(old_text), layout(new_text)
+    removed = sorted(set(a) - set(b))
+    added = sorted(set(b) - set(a))
+    moved = sorted(n for n in set(a) & set(b)
+                   if abs(a[n][1] - b[n][1]) > tol or abs(a[n][2] - b[n][2]) > tol or a[n][0] != b[n][0])
+    return removed, moved, added
+
+
 def main(argv):
     if len(argv) < 3:
         print(__doc__)
@@ -203,6 +260,20 @@ def main(argv):
         ok = run_reps(model, script, seed_list(arg("--seeds", "1-10")), int(arg("--jobs", DEFAULT_JOBS)),
                       arg("--hours", "40"), outdir, timeout, gui, work)
         return 0 if ok else 1
+    elif cmd == "diff":
+        if len(argv) < 4:
+            print(__doc__)
+            return 2
+        summ = os.path.join(HERE, "scripts", "summary.fs")
+        old, new = run(model, summ, gui, timeout), run(argv[3], summ, gui, timeout)
+        if old is None or new is None:
+            return 2
+        removed, moved, added = layout_diff(old, new)
+        for tag, names in (("REMOVED", removed), ("MOVED", moved), ("ADDED", added)):
+            for n in names:
+                print(f"{tag} {n}")
+        print(f"[fs.py] diff: {len(removed)} removed, {len(moved)} moved, {len(added)} added")
+        return 1 if removed or moved else 0
     else:
         print(__doc__)
         return 2

@@ -35,10 +35,10 @@ class Settings(unittest.TestCase):
     def test_config_file_then_env_var(self):
         with tempfile.TemporaryDirectory() as d:
             cfg = os.path.join(d, "config.json")
-            json.dump({"flexsim_exe": "X:/fs/flexsim.exe", "work_dir": "X:/fswork", "jobs": 3}, open(cfg, "w"))
+            json.dump({"flexsim_exe": "C:/fs/flexsim.exe", "work_dir": "C:/fswork", "jobs": 3}, open(cfg, "w"))
             env = {k: v for k, v in os.environ.items() if not k.startswith("FLEXSIM_")}
             env["FLEXSIM_CONFIG"] = cfg
-            self.assertEqual(self.read(env), ["X:/fs/flexsim.exe", "X:/fswork", 3])
+            self.assertEqual(self.read(env), ["C:/fs/flexsim.exe", "C:/fswork", 3])
             env["FLEXSIM_JOBS"] = "9"  # the environment variable wins
             self.assertEqual(self.read(env)[2], 9)
 

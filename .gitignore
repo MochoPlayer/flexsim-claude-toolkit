@@ -3,3 +3,4 @@ __pycache__/
 results/
 charts/
 config.json
+examples/workflow/out/
